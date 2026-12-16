@@ -15,6 +15,12 @@ import {
 } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
+import { SellerMyListingsClient } from "@/components/seller/SellerMyListingsClient";
+import { fetchSellerListingsForUser } from "@/lib/listings/seller";
+import type {
+  SellerListingItem,
+  SellerListingsError,
+} from "@/lib/listings/format";
 
 /**
  * Dashboard — Milestone 2 (Role-Aware Auth Foundation)
@@ -57,6 +63,14 @@ export default async function DashboardPage() {
 
   const isSeller = effectiveRole === "seller";
   const roleLabel = isSeller ? "Seller" : "Buyer";
+
+  let sellerListings: SellerListingItem[] = [];
+  let sellerListingsError: SellerListingsError | null = null;
+  if (isSeller) {
+    const result = await fetchSellerListingsForUser(user.id);
+    sellerListings = result.listings;
+    sellerListingsError = result.error;
+  }
 
   const memberSince = profile?.created_at
     ? new Date(profile.created_at).toLocaleDateString("en-IN", {
@@ -106,10 +120,10 @@ export default async function DashboardPage() {
     {
       icon: ClipboardList,
       title: "My Listings",
-      description: "Manage your active listings, view buyer interest, and review AI condition reports.",
-      badge: "Coming in Milestone 3",
-      href: "#",
-      isAction: false,
+      description: "View your submitted devices, monitor listing status, and manage active or draft items.",
+      badge: "Available Now",
+      href: "/dashboard/listings",
+      isAction: true,
     },
     {
       icon: User,
@@ -204,7 +218,7 @@ export default async function DashboardPage() {
               {isSeller ? (
                 <>
                   <AccountLink href="/sell" icon={<Tag className="h-4 w-4" />} label="Sell A Device" />
-                  <AccountLink href="#" icon={<ClipboardList className="h-4 w-4" />} label="My Listings" disabled />
+                  <AccountLink href="/dashboard/listings" icon={<ClipboardList className="h-4 w-4" />} label="My Listings" />
                   <AccountLink href="#" icon={<User className="h-4 w-4" />} label="Seller Profile" disabled />
                 </>
               ) : (
@@ -313,6 +327,18 @@ export default async function DashboardPage() {
             </div>
           </section>
         </div>
+
+        {/* Real Database-Connected Seller My Listings Section */}
+        {isSeller && (
+          <div className="mt-10">
+            <SellerMyListingsClient
+              initialListings={sellerListings}
+              initialError={sellerListingsError}
+              compactHeader
+              viewAllHref="/dashboard/listings"
+            />
+          </div>
+        )}
       </main>
 
       <Footer />

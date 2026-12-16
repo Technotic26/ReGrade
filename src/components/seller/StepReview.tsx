@@ -3,20 +3,17 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
+  AlertCircle,
   ArrowLeft,
   Check,
   CheckCircle,
-  ExternalLink,
   IndianRupee,
-  Info,
+  Loader2,
   MapPin,
-  Package,
   RotateCcw,
-  ShieldCheck,
-  Sparkles,
-  Tag,
 } from "lucide-react";
 import type { SellerListingFormData } from "@/types/seller-listing";
+import type { PersistedListingRecord } from "@/lib/listings/validation";
 
 interface StepReviewProps {
   formData: SellerListingFormData;
@@ -24,12 +21,22 @@ interface StepReviewProps {
   onReset: () => void;
 }
 
+interface ApiErrorPayload {
+  message?: string;
+  code?: string | null;
+  details?: string | null;
+  hint?: string | null;
+}
+
 export function StepReview({
   formData,
   onBack,
   onReset,
 }: StepReviewProps) {
-  const [submitted, setSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<ApiErrorPayload | null>(null);
+  const [submittedListing, setSubmittedListing] =
+    useState<PersistedListingRecord | null>(null);
 
   const { category, details, condition, photos } = formData;
 
@@ -66,11 +73,62 @@ export function StepReview({
     }
   }
 
-  function handleSubmitDemo() {
-    setSubmitted(true);
+  async function handleSubmitListing() {
+    if (isSubmitting || submittedListing) return;
+
+    if (!category?.slug) {
+      setSubmitError({
+        message: "Please select a valid category before submitting.",
+        code: "CATEGORY_REQUIRED",
+      });
+      return;
+    }
+
+    setIsSubmitting(true);
+    setSubmitError(null);
+
+    try {
+      const response = await fetch("/api/listings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          categorySlug: category.slug,
+          details,
+          condition,
+        }),
+      });
+
+      const payload = (await response.json().catch(() => null)) as {
+        listing?: PersistedListingRecord;
+        error?: ApiErrorPayload;
+      } | null;
+
+      if (!response.ok || !payload?.listing?.id) {
+        const apiError: ApiErrorPayload = payload?.error ?? {
+          message: `Failed to save listing (HTTP ${response.status}).`,
+          code: `HTTP_${response.status}`,
+        };
+        console.error("[StepReview] Listing creation failed:", apiError);
+        setSubmitError(apiError);
+        return;
+      }
+
+      setSubmittedListing(payload.listing);
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Network error while saving listing. Please try again.";
+      console.error("[StepReview] Listing submission exception:", err);
+      setSubmitError({ message, code: "NETWORK_ERROR" });
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
-  if (submitted) {
+  if (submittedListing) {
+    const savedPriceINR = Math.round(submittedListing.price / 100);
+
     return (
       <div className="rounded-2xl border border-[#e4dbd2] bg-white p-8 text-center shadow-sm">
         <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[#fff2ea] text-[#d96532]">
@@ -78,25 +136,50 @@ export function StepReview({
         </div>
 
         <span className="rounded-full bg-[#fff2ea] border border-[#d96532]/30 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#d96532]">
-          Milestone 3A Listing Preview Verified
+          Saved in Supabase ({submittedListing.status})
         </span>
 
         <h2 className="mt-4 text-[26px] font-semibold tracking-[-0.04em] text-[#26231f]">
-          Listing Flow Completed
+          Listing Created Successfully
         </h2>
 
-        <p className="mx-auto mt-2 max-w-[500px] text-[13px] leading-6 text-[#716960]">
-          Your device information, seller declarations, and local photo previews have been verified in the 5-step wizard.
+        <p className="mx-auto mt-2 max-w-[520px] text-[13px] leading-6 text-[#716960]">
+          Your device listing has been saved to your ReGrade seller account as a{" "}
+          <strong className="text-[#26231f]">{submittedListing.status}</strong>{" "}
+          record.
         </p>
 
-        <div className="mx-auto my-6 max-w-[480px] rounded-xl border border-[#e4dbd2] bg-[#faf8f4] p-4 text-left text-[12px] text-[#4a4540]">
-          <p className="font-bold text-[#26231f]">Upcoming in Milestone 3:</p>
-          <ul className="mt-1.5 list-disc pl-4 space-y-1 text-[#716960]">
-            <li>Cloudinary permanent image upload pipeline</li>
-            <li>Computer Vision AI inspection &amp; Condition Grade (A/B/C/D)</li>
-            <li>Algorithmic fair market pricing recommendation</li>
-            <li>Real database persistence to Supabase <code className="text-[#26231f]">listings</code> table</li>
-          </ul>
+        <div className="mx-auto my-6 max-w-[520px] rounded-xl border border-[#e4dbd2] bg-[#faf8f4] p-4 text-left text-[12px] text-[#4a4540]">
+          <p className="font-bold text-[#26231f] mb-2">Confirmed Listing Record</p>
+          <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div>
+              <dt className="text-[10px] font-bold uppercase text-[#9b9087]">Listing ID</dt>
+              <dd className="font-mono text-[11px] text-[#26231f] break-all">
+                {submittedListing.id}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[10px] font-bold uppercase text-[#9b9087]">Asking Price</dt>
+              <dd className="font-bold text-[#26231f]">
+                ₹{savedPriceINR.toLocaleString("en-IN")}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[10px] font-bold uppercase text-[#9b9087]">Title</dt>
+              <dd className="font-semibold text-[#26231f]">{submittedListing.title}</dd>
+            </div>
+            <div>
+              <dt className="text-[10px] font-bold uppercase text-[#9b9087]">
+                Provisional Condition Grade
+              </dt>
+              <dd className="font-semibold text-[#26231f]">
+                Grade {submittedListing.condition_grade} (Seller-declared draft — pending AI inspection)
+              </dd>
+            </div>
+          </dl>
+          <p className="mt-3 border-t border-[#e4dbd2] pt-2.5 text-[11px] text-[#716960]">
+            Note: Selected photos remain local browser previews for now. Cloud photo upload and AI inspection will be added in the next milestone.
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
@@ -109,10 +192,17 @@ export function StepReview({
           </button>
 
           <Link
-            href="/dashboard"
+            href={`/dashboard/listings/${submittedListing.id}`}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#d96532] px-5 py-2.5 text-[12px] font-bold text-white transition hover:bg-[#e07645]"
+          >
+            View Listing Details
+          </Link>
+
+          <Link
+            href="/dashboard/listings"
             className="inline-flex items-center gap-2 rounded-xl bg-[#26231f] px-6 py-2.5 text-[12px] font-bold text-white transition hover:bg-[#d96532]"
           >
-            Go to Seller Dashboard
+            Go to My Listings
           </Link>
         </div>
       </div>
@@ -335,22 +425,54 @@ export function StepReview({
         </div>
       </div>
 
+      {submitError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-[12px] text-rose-800"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+            <div className="space-y-1">
+              <p className="font-bold">Could not save listing</p>
+              <p>{submitError.message ?? "An unexpected database error occurred."}</p>
+              {(submitError.code || submitError.details || submitError.hint) && (
+                <p className="text-[11px] text-rose-700/90">
+                  {submitError.code ? `Code: ${submitError.code}` : ""}
+                  {submitError.details ? ` · Details: ${submitError.details}` : ""}
+                  {submitError.hint ? ` · Hint: ${submitError.hint}` : ""}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Submit Action */}
       <div className="flex items-center justify-between pt-4 border-t border-[#e4dbd2]">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-2 rounded-xl border border-[#e4dbd2] bg-white px-5 py-3 text-[13px] font-bold text-[#4a4540] transition hover:border-[#d96532] hover:text-[#d96532]"
+          disabled={isSubmitting}
+          className="inline-flex items-center gap-2 rounded-xl border border-[#e4dbd2] bg-white px-5 py-3 text-[13px] font-bold text-[#4a4540] transition hover:border-[#d96532] hover:text-[#d96532] disabled:cursor-not-allowed disabled:opacity-50"
         >
           <ArrowLeft className="h-4 w-4" /> Back to Photos
         </button>
 
         <button
           type="button"
-          onClick={handleSubmitDemo}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#d96532] px-7 py-3 text-[13px] font-bold text-white shadow-sm transition hover:bg-[#e07645]"
+          onClick={handleSubmitListing}
+          disabled={isSubmitting}
+          className="inline-flex items-center gap-2 rounded-xl bg-[#d96532] px-7 py-3 text-[13px] font-bold text-white shadow-sm transition hover:bg-[#e07645] disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <Check className="h-4 w-4" /> Submit Listing (Demo)
+          {isSubmitting ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" /> Saving Listing...
+            </>
+          ) : (
+            <>
+              <Check className="h-4 w-4" /> Submit Listing
+            </>
+          )}
         </button>
       </div>
     </div>

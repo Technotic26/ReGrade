@@ -47,6 +47,7 @@ export interface Database {
           role?: UserRole;
           updated_at?: string;
         };
+        Relationships: [];
       };
       categories: {
         Row: {
@@ -68,6 +69,7 @@ export interface Database {
           name?: string;
           description?: string | null;
         };
+        Relationships: [];
       };
       listings: {
         Row: {
@@ -106,6 +108,7 @@ export interface Database {
           city?: string | null;
           updated_at?: string;
         };
+        Relationships: [];
       };
     };
     Views: Record<string, never>;

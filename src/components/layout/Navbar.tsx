@@ -305,14 +305,13 @@ export function Navbar() {
 
                       {isSeller ? (
                         <Link
-                          href="/dashboard"
+                          href="/dashboard/listings"
                           onClick={() => setUserMenuOpen(false)}
                           className="flex items-center justify-between px-4 py-2.5 text-[12px] font-semibold text-[#3a342f] transition hover:bg-[#f5eee8] hover:text-[#d96532]"
                         >
                           <span className="flex items-center gap-2.5">
                             <ClipboardList className="h-4 w-4" /> My Listings
                           </span>
-                          <span className="text-[9px] font-bold uppercase text-[#a99e94]">Soon</span>
                         </Link>
                       ) : (
                         <Link
@@ -450,6 +449,16 @@ export function Navbar() {
                 >
                   <LayoutDashboard className="h-4 w-4" /> Dashboard
                 </Link>
+
+                {isSeller && (
+                  <Link
+                    href="/dashboard/listings"
+                    onClick={() => setOpen(false)}
+                    className="flex items-center gap-2 rounded-lg px-3 py-3 text-sm font-semibold text-[#504a44] hover:bg-[#f1ece6]"
+                  >
+                    <ClipboardList className="h-4 w-4" /> My Listings
+                  </Link>
+                )}
 
                 <Link
                   href="/auth/onboarding"

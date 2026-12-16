@@ -63,6 +63,8 @@ export function StepDetails({
       newErrors.title = "Product title is required";
     } else if (details.title.trim().length < 5) {
       newErrors.title = "Title should be at least 5 characters";
+    } else if (details.title.trim().length > 200) {
+      newErrors.title = "Title must be 200 characters or fewer";
     }
 
     if (!details.brand.trim()) {
